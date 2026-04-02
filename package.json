@@ -4,7 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-
+    "start": "node index.js"
   },
-  "private": true
+  "private": true,
+  "dependencies": {
+    "ws": "^8.20.0"
+  }
 }
