@@ -1,2 +1,1 @@
-source ./.venv/bin/activate
-python3 ./citrus.py
+.venv/bin/python3 citrus.py
