@@ -4,7 +4,7 @@ function connect() {
     ws = new WebSocket("ws://localhost:8989");
 
     ws.onopen = () => {
-        console.log("Connected to Node");
+        console.log("Connected to Citrus backend");
     };
 
     ws.onmessage = async (event) => {
@@ -32,5 +32,4 @@ function connect() {
     };
 }
 
-// start loop
 connect();
