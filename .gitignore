@@ -1,3 +1,4 @@
 /.idea/
 /vosk*
 .venv/
+/__pycache__/
