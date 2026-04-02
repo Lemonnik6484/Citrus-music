@@ -1,0 +1,5 @@
+# One phrase per line. Add song titles or artist names to improve recognition.
+# The recognizer will include both the raw phrase and "play <phrase>".
+unpause
+bohemian rhapsody
+dance the night
