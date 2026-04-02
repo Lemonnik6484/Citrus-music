@@ -5,13 +5,16 @@ const readline = require('readline');
 const fs = require('fs');
 const path = require('path');
 
-const wss = new WebSocket.Server({ port: 8989 });
 const WAKE_PHRASE = normalizeText(process.env.VOSK_WAKE_PHRASE || 'music');
 const ACTIVATION_MS = Number.parseInt(process.env.VOSK_ACTIVATION_MS || '8000', 10);
 const SAMPLE_RATE = Number.parseInt(process.env.VOSK_SAMPLE_RATE || '16000', 10);
 const VOCAB_PATH = path.resolve(process.cwd(), process.env.VOSK_VOCAB_PATH || 'speech-vocab.txt');
 const ALIAS_PATH = path.resolve(process.cwd(), process.env.VOSK_ALIAS_PATH || 'song-aliases.json');
 const MODEL_PATH = process.env.VOSK_MODEL_PATH;
+const MIC_DEVICE = String(process.env.VOSK_MIC_DEVICE || 'default').trim() || 'default';
+const MIC_DEBUG = process.env.VOSK_MIC_DEBUG === '1';
+const WS_PORT = Number.parseInt(process.env.CITRUS_WS_PORT || '8989', 10);
+const wss = new WebSocket.Server({ port: WS_PORT });
 
 const COMMANDS = [
     { phrases: ['next', 'skip', 'skip song'], action: 'next' },
@@ -32,6 +35,10 @@ let voiceController = null;
 wss.on('connection', (ws) => {
     console.log("Extension connected");
     client = ws;
+});
+
+wss.on('error', (error) => {
+    console.error(`WebSocket server error on port ${WS_PORT}: ${error.message}`);
 });
 
 const rl = readline.createInterface({
@@ -157,15 +164,21 @@ function startVoiceControl() {
     const model = new vosk.Model(MODEL_PATH);
     let recognizer = null;
 
-    const microphone = mic({
+    const microphoneOptions = {
         rate: String(SAMPLE_RATE),
         channels: '1',
-        debug: false,
+        debug: MIC_DEBUG,
         fileType: 'raw',
         encoding: 'signed-integer',
         endian: 'little',
         bitwidth: '16'
-    });
+    };
+
+    if (process.platform === 'linux') {
+        microphoneOptions.device = MIC_DEVICE;
+    }
+
+    const microphone = mic(microphoneOptions);
 
     const reload = () => {
         const customVocabulary = loadVocabulary(VOCAB_PATH);
@@ -194,6 +207,7 @@ function startVoiceControl() {
     }
 
     const audioStream = microphone.getAudioStream();
+    let microphoneExited = false;
 
     audioStream.on('data', (data) => {
         if (!recognizer) {
@@ -211,8 +225,26 @@ function startVoiceControl() {
         console.error(`Microphone error: ${error.message}`);
     });
 
+    const handleMicExit = () => {
+        if (microphoneExited) {
+            return;
+        }
+
+        microphoneExited = true;
+        const deviceHint = process.platform === 'linux'
+            ? ` Check VOSK_MIC_DEVICE (current: "${MIC_DEVICE}").`
+            : '';
+        console.error(`Microphone recorder exited unexpectedly.${deviceHint}`);
+    };
+
+    audioStream.on('audioProcessExitComplete', handleMicExit);
+    audioStream.on('processExitComplete', handleMicExit);
+
     audioStream.on('startComplete', () => {
         console.log(`Voice control active. Wake phrase: "${WAKE_PHRASE}"`);
+        if (process.platform === 'linux') {
+            console.log(`Microphone device: "${MIC_DEVICE}"`);
+        }
         logVoiceConfigSummary();
     });
 
