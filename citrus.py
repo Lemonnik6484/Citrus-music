@@ -45,6 +45,34 @@ def parse_env_file(path: Path) -> None:
         os.environ.setdefault(key, value)
 
 
+def get_env_str(name: str, default: str) -> str:
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    value = value.strip()
+    return value or default
+
+
+def get_env_int(name: str, default: int) -> int:
+    raw_value = os.environ.get(name)
+    if raw_value is None:
+        return default
+
+    try:
+        return int(str(raw_value).strip())
+    except (TypeError, ValueError):
+        print(f"Invalid {name}={raw_value!r}; using default {default}", file=sys.stderr)
+        return default
+
+
+def get_env_project_path(name: str, default: str, project_root: Path) -> Path:
+    raw_value = get_env_str(name, default)
+    candidate = Path(raw_value).expanduser()
+    if not candidate.is_absolute():
+        candidate = project_root / candidate
+    return candidate.resolve()
+
+
 def load_vocabulary(file_path: Path) -> list[str]:
     if not file_path.exists():
         return []
@@ -274,19 +302,19 @@ class CitrusApp:
     def __init__(self, loop: asyncio.AbstractEventLoop, project_root: Path) -> None:
         self.loop = loop
         self.project_root = project_root
-        self.wake_phrase = normalize_text(os.environ.get("VOSK_WAKE_PHRASE", "music"))
-        self.activation_ms = int(os.environ.get("VOSK_ACTIVATION_MS", "8000"))
-        self.sample_rate = int(os.environ.get("VOSK_SAMPLE_RATE", "16000"))
-        self.vocab_path = (project_root / os.environ.get("VOSK_VOCAB_PATH", "speech-vocab.txt")).resolve()
-        self.alias_path = (project_root / os.environ.get("VOSK_ALIAS_PATH", "song-aliases.json")).resolve()
+        self.wake_phrase = normalize_text(get_env_str("VOSK_WAKE_PHRASE", "music"))
+        self.activation_ms = get_env_int("VOSK_ACTIVATION_MS", 8000)
+        self.sample_rate = get_env_int("VOSK_SAMPLE_RATE", 16000)
+        self.vocab_path = get_env_project_path("VOSK_VOCAB_PATH", "speech-vocab.txt", project_root)
+        self.alias_path = get_env_project_path("VOSK_ALIAS_PATH", "song-aliases.json", project_root)
         model_path = os.environ.get("VOSK_MODEL_PATH")
         if model_path:
             candidate = Path(model_path).expanduser()
             self.model_path = str(candidate if candidate.is_absolute() else (project_root / candidate).resolve())
         else:
             self.model_path = None
-        self.mic_device = os.environ.get("VOSK_MIC_DEVICE", "default").strip() or "default"
-        self.ws_port = int(os.environ.get("CITRUS_WS_PORT", "8989"))
+        self.mic_device = get_env_str("VOSK_MIC_DEVICE", "default")
+        self.ws_port = get_env_int("CITRUS_WS_PORT", 8989)
         self.activation_expires_at = 0.0
         self.play_aliases: dict[str, str] = {}
         self.client = None
@@ -445,8 +473,11 @@ def main() -> int:
     parser.add_argument("--env-file", default=".env", help="Path to the environment file")
     args = parser.parse_args()
 
-    project_root = Path(__file__).resolve().parent.parent
-    parse_env_file((project_root / args.env_file).resolve())
+    project_root = Path(__file__).resolve().parent
+    env_path = Path(args.env_file).expanduser()
+    if not env_path.is_absolute():
+        env_path = project_root / env_path
+    parse_env_file(env_path.resolve())
 
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
