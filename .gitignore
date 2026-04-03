@@ -2,3 +2,4 @@
 /vosk*
 .venv/
 /__pycache__/
+/releases/
