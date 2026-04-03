@@ -133,7 +133,7 @@ def load_aliases(file_path: Path) -> dict[str, str]:
 
 
 def build_grammar(wake_phrase: str, custom_vocabulary: list[str], aliases: dict[str, str]) -> list[str]:
-    phrase_set = {"[unk]", wake_phrase}
+    phrase_set = {"", wake_phrase}
 
     for command in COMMANDS:
         for phrase in command["phrases"]:
@@ -339,7 +339,7 @@ class CitrusApp:
         print(" - dislike")
         print(" - louder")
         print(" - quieter")
-        print(" - reload aliases")
+        print(" - reload")
         print(f'Voice wake phrase: "{self.wake_phrase}"')
 
     def reload_alias_config(self, announce_success: bool = False) -> None:
@@ -362,7 +362,7 @@ class CitrusApp:
         if not normalized:
             return None
 
-        if normalized in {"reload aliases", "reload alias", "reload config"}:
+        if normalized in {"reload aliases", "reload alias", "reload config", "reload"}:
             return {"action": "reload_aliases"}
 
         if normalized.startswith("play "):
